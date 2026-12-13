@@ -1,0 +1,54 @@
+تعديلات على كود الـ ESP32 (عشان التطبيق هو اللي يقرر القبول/الرفض)
+=====================================================================
+
+1) أضف المتغير ده فوق، جنب enrollMode:
+
+    bool appMode = false;
+
+
+2) في دالة handleCommand أضف الأوامر دي (جنب باقي else if):
+
+  } else if (cmd == "APP") {
+    appMode = true;
+    sendMsg("OK:APP_MODE");
+
+  } else if (cmd == "STANDALONE") {
+    appMode = false;
+    sendMsg("OK:STANDALONE_MODE");
+
+  } else if (cmd == "DENY") {
+    denyFeedback();
+    sendMsg("OK:DENIED");
+
+
+3) استبدل دالة readBluetooth بالدالتين دول (عشان يقرأ أوامر من USB والبلوتوث):
+
+void readStream(Stream &s, String &buffer) {
+  while (s.available()) {
+    char c = s.read();
+    if (c == '\n') {
+      handleCommand(buffer);
+      buffer = "";
+    } else if (c != '\r') {
+      buffer += c;
+    }
+  }
+}
+
+void readCommands() {
+  static String btBuf, usbBuf;
+  readStream(SerialBT, btBuf);
+  readStream(Serial, usbBuf);
+}
+
+   وفي بداية loop() غيّر  readBluetooth();  إلى  readCommands();
+
+
+4) في loop() أضف فرع appMode بعد فرع enrollMode مباشرة:
+
+  if (enrollMode) {
+    ...
+  } else if (appMode) {
+    sendMsg("CARD:" + uid);      // التطبيق يرد بـ OPEN أو DENY
+  } else if (isAllowed(uid)) {
+    ...
